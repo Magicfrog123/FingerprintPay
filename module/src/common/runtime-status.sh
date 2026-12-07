@@ -193,6 +193,16 @@ if [ "$1" = target ]; then
   target_user=$3
 fi
 if [ "$1" = watch ]; then
+  # Singleton guard: on soft reboot (zygote restart) some root managers
+  # (e.g. KernelSU) re-run service.sh without a full boot, so a new watcher
+  # is spawned while the previous orphaned instance is still alive; the
+  # duplicates accumulate and waste CPU. Exit if one is already running.
+  for proc_dir in /proc/[0-9]*; do
+    [ "$proc_dir" = "/proc/$$" ] && continue
+    if cat "$proc_dir/cmdline" 2>/dev/null | tr '\0' ' ' | grep -q "runtime-status.sh watch"; then
+      exit 0
+    fi
+  done
   while [ -f "$MODDIR/module.prop" ]; do
     probe
     update_card
