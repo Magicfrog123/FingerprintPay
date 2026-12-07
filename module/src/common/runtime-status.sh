@@ -197,9 +197,15 @@ if [ "$1" = watch ]; then
   # (e.g. KernelSU) re-run service.sh without a full boot, so a new watcher
   # is spawned while the previous orphaned instance is still alive; the
   # duplicates accumulate and waste CPU. Exit if one is already running.
+  # Match only argv tokens (script path + "watch" as standalone arguments)
+  # so wrapper processes that merely embed the command string are ignored.
   for proc_dir in /proc/[0-9]*; do
     [ "$proc_dir" = "/proc/$$" ] && continue
-    if cat "$proc_dir/cmdline" 2>/dev/null | tr '\0' ' ' | grep -q "runtime-status.sh watch"; then
+    [ "$proc_dir" = "/proc/$PPID" ] && continue
+    tokens=$(cat "$proc_dir/cmdline" 2>/dev/null | tr '\0' '\n') || continue
+    [ -n "$tokens" ] || continue
+    if printf '%s\n' "$tokens" | grep -Fxq "$MODDIR/runtime-status.sh" &&
+       printf '%s\n' "$tokens" | grep -Fxq watch; then
       exit 0
     fi
   done
